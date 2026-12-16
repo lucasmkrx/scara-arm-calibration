@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Planar SCARA arm calibration input",
+  "description": "Use one length unit throughout and degrees for all angles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nominal_arm", "observations"],
+  "properties": {
+    "$schema": { "type": "string", "pattern": "\\S" },
+    "unit": {
+      "description": "Printable label for lengths and XY coordinates. No conversion is applied.",
+      "type": "string",
+      "pattern": "\\S",
+      "not": { "pattern": "[\\u0000-\\u001f\\u007f-\\u009f]" },
+      "default": "units"
+    },
+    "nominal_arm": {
+      "description": "Initial link lengths, joint reference angles in degrees and base coordinates.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proximal_length", "distal_length", "proximal_angle", "distal_angle", "base_x", "base_y"
+      ],
+      "properties": {
+        "proximal_length": { "$ref": "#/$defs/positive" },
+        "distal_length": { "$ref": "#/$defs/positive" },
+        "proximal_angle": { "$ref": "#/$defs/number" },
+        "distal_angle": { "$ref": "#/$defs/number" },
+        "base_x": { "$ref": "#/$defs/number" },
+        "base_y": { "$ref": "#/$defs/number" }
+      }
+    },
+    "parameter_ranges": {
+      "description": "Maximum absolute changes from nominal values for each parameter group.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "length": { "$ref": "#/$defs/positive", "default": 10 },
+        "angle": { "$ref": "#/$defs/positive", "default": 10 },
+        "base": { "$ref": "#/$defs/positive", "default": 10 }
+      }
+    },
+    "observations": {
+      "description": "Pair each target with its measured position. The solver checks that measured positions are distinct, reachable and sufficient to identify the model.",
+      "type": "array",
+      "minItems": 4,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/pair" }
+    },
+    "validation": {
+      "description": "Held-out pairs scored only after fitting. Each measured position must be distinct from all other measured positions in the file.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/pair" }
+    }
+  },
+  "$defs": {
+    "number": {
+      "type": "number",
+      "minimum": -1.7976931348623157e308,
+      "maximum": 1.7976931348623157e308
+    },
+    "positive": { "$ref": "#/$defs/number", "exclusiveMinimum": 0 },
+    "xy": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/number" }
+    },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "measured"],
+      "properties": {
+        "target": { "$ref": "#/$defs/xy", "description": "Intended [x, y] position." },
+        "measured": { "$ref": "#/$defs/xy", "description": "Observed [x, y] for the same command." }
+      }
+    }
+  }
+}

@@ -6,7 +6,6 @@ Only Python's standard library and this package are used.
 
 from __future__ import annotations
 
-import json
 import math
 import sys
 from html import escape
@@ -16,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scara_arm_calibration import Arm, Observation, predict_position, solve_calibration  # noqa: E402
-
+from scara_arm_calibration.__main__ import _load_input  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
 INK = "#202a35"
@@ -219,26 +218,17 @@ def convergence_figure(history: tuple[float, ...]) -> str:
 
 
 def main() -> None:
-    data = json.loads((ROOT / "examples" / "sample.json").read_text(encoding="utf-8"))
-    arm = Arm(*(float(data["nominal_arm"][name]) for name in Arm.__dataclass_fields__))
-    observations = [
-        Observation(tuple(item["target"]), tuple(item["measured"]))
-        for item in data["observations"]
-    ]
-    ranges = data.get("parameter_ranges", {})
-    result = solve_calibration(
-        arm, observations,
-        length_range=ranges.get("length", 10),
-        angle_range=ranges.get("angle", 10),
-        base_range=ranges.get("base", 10),
-    )
-    if data.get("unit") != "mm":
-        raise ValueError("These figures are labeled in mm; update the labels for another unit")
+    data = _load_input(ROOT / "examples" / "sample.json")
+    if data.unit != "mm" or len(data.observations) != 4:
+        raise ValueError("The example figure labels require four fitting points in millimeters")
+    result = solve_calibration(data.nominal, data.observations, **data.options)
+    if not result.converged or len(result.rmse_history) < 2:
+        raise ValueError("The example figures require a converged fit with at least one update")
     OUT.mkdir(parents=True, exist_ok=True)
     figures = {
         "01-kinematic-model.svg": model_figure(),
         "02-position-errors.svg": residual_figure(
-            observations, arm, result.arm, result.initial_rmse, result.final_rmse
+            data.observations, data.nominal, result.arm, result.initial_rmse, result.final_rmse
         ),
         "03-convergence.svg": convergence_figure(result.rmse_history),
     }
