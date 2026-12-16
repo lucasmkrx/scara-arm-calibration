@@ -1,126 +1,99 @@
-# SCARA Arm Calibration
+# SCARA arm calibration in Python
 
-A dependency-free Python project for calibrating a **planar, two-link SCARA arm** from paired XY positions. It estimates two link lengths, two joint reference angles, and the base position by minimizing the difference between predicted and target positions.
+**SCARA Arm Calibration** is an open-source Python library and command-line tool for calibrating a planar, two-link robot arm from measured and target XY positions. It uses bounded least squares to estimate both link lengths, both joint reference angles and the base X and Y coordinates. You can test the fitted correction on separate points without refitting.
 
-The repository includes a CLI, Python API, reproducible example, and automated tests. The example pairs are demonstration data from the original project; the reported fit is **not** an independent hardware accuracy measurement.
+[Lucas Marques](https://lucasgmarques.com/) developed the original solver at AMBOTS for multi-robot 3D printing. It helped align SCARA print heads on a shared build surface. His [SCARA calibration case study](https://lucasgmarques.com/projects/scara) includes an interactive arm model and before-and-after print traces.
 
-![Planar two-link arm with joint angles, link lengths, and the base position](docs/figures/01-kinematic-model.svg)
+[Calibration guide](docs/guide.md) · [CLI and Python API](docs/reference.md) · [Accuracy and benchmarks](docs/validation.md)
 
-*Figure 1. Planar arm model and coordinate convention. This is a schematic; Figures 2 and 3 are computed from the repository's example data.*
+## Run your first calibration
 
-## Try it in 30 seconds
-
-Requires Python 3.10 or newer. No installation is needed to run from a clone:
+Use Python 3.10 or newer. The solver runs directly from a clone with **no runtime dependencies**.
 
 ```bash
 git clone https://github.com/lucasmkrx/scara-arm-calibration.git
 cd scara-arm-calibration
-python3 -m scara_arm_calibration --input examples/sample.json
+python3 -m scara_arm_calibration --input examples/validation.json
 ```
 
-For the included four-point example:
+The [synthetic example](examples/validation.json) uses 16 positions to fit the model. The last lines show what happened at 36 **different** positions.
 
 ```text
-Calibration from 4 XY pairs (mm)
-RMS position error: 1.1236 -> 0.0137 mm
-Max position error: 1.5811 -> 0.0177 mm
-Iterations: 4; converged: True
+Held-out validation (36 XY pairs)
+RMS position error: 1.7672 -> 0.0749 mm
+Max position error: 2.2644 -> 0.1507 mm
 ```
 
-These errors describe the **fit on those four points**. Validate a calibration on additional positions that were not used during fitting before applying it to a robot.
+These numbers describe one simulation. Your robot’s accuracy depends on its mechanics, measurement quality and how well the model describes the workspace. The [original four-point example](examples/sample.json) is also available for testing the CLI.
 
-![Logarithmic plot of position error for each example point before and after calibration](docs/figures/02-position-errors.svg)
+Add `--json` for machine-readable results. To install the console command in a virtual environment, run `python3 -m pip install .` and then `scara-calibrate --input examples/validation.json --json`.
 
-*Figure 2. Euclidean error at each of the four fitted points. The logarithmic axis makes both the initial and final errors visible; these are training errors.*
+## How do I calibrate my own SCARA arm?
 
-![RMS position error across accepted calibration updates](docs/figures/03-convergence.svg)
+1. Copy the [example input](examples/validation.json). Enter your nominal link lengths, joint references in degrees and base XY. Use one length unit throughout.
+2. Pair each intended `target` with the `measured` endpoint for that command. Use at least four distinct measured positions across several directions **and** distances from the base.
+3. Put fitting pairs in `observations`. Reserve other positions in `validation` before fitting. Set realistic bounds in `parameter_ranges`.
+4. Run the command with your file. Check convergence, fitted values, residuals and held-out errors against your application’s tolerance.
 
-*Figure 3. RMS error at the nominal geometry and after each accepted update. The curve is generated from the solver's recorded history.*
+The algorithm infers angles from each measured point using nominal inverse kinematics on the positive elbow-angle branch. It fits a **measured-to-target XY correction**. The fitted geometry may differ from physical dimensions. The program does not command motors or calibrate Z, orientation, backlash or compliance.
 
-For machine-readable output, add `--json`. To install the console command, run `python3 -m pip install -e .` and then use `scara-calibrate --input examples/sample.json`.
+![Planar SCARA model with base position, two link lengths and positive joint angles](docs/figures/01-kinematic-model.svg)
 
-## What the solver does
+Read the [measurement and kinematics guide](docs/guide.md) for coordinate conventions, equations, workspace limits and troubleshooting.
 
-The arm's planar forward model is:
+## Use the Python API
 
-$$
-x = b_x + L_p\cos(\theta_p) + L_d\cos(\theta_p + \theta_d)
-$$
-$$
-y = b_y + L_p\sin(\theta_p) + L_d\sin(\theta_p + \theta_d)
-$$
-
-Here `L_p` and `L_d` are the proximal and distal link lengths; `b_x, b_y` locate the base; and `θ_p, θ_d` are joint angles in degrees.
-
-1. Use the nominal geometry to infer a joint-angle pair from each measured XY position, choosing the positive distal-angle branch.
-2. Express those angles as offsets from the nominal joint reference angles.
-3. Keep each observation's offsets fixed and fit the six parameters to its target XY position.
-4. Minimize the sum of squared X and Y residuals with a bounded, damped least-squares iteration. The implementation uses an analytic Jacobian and a small Gaussian elimination routine.
-
-The CLI reports RMS Euclidean position error, maximum position error, and each point's final `predicted − target` residual. All distances use the same unit as the input coordinates; angle fields and angle bounds use degrees.
-
-## Use your own measurements
-
-Copy [the example input](examples/sample.json) and edit:
-
-| Field | Meaning |
-| --- | --- |
-| `unit` | Label printed in the results, such as `mm`. |
-| `nominal_arm` | Initial link lengths, joint reference angles, and base XY position. |
-| `parameter_ranges` | Maximum change from nominal values: `length` and `base` in the coordinate unit, `angle` in degrees. Each defaults to 10 if omitted. |
-| `observations` | At least four distinct `measured` XY positions paired with the intended `target` XY positions for the same commands. |
-
-Example observation:
-
-```json
-{"target": [50, 50], "measured": [50.4, 49.2]}
-```
-
-Choose points spread across the reachable workspace. Every measured point must be strictly inside the workspace predicted by the nominal arm. An impossible point or malformed input produces a readable error and a nonzero exit status.
-
-### Python API
+Run this example from the repository root. The validation file uses the default bounds.
 
 ```python
-from scara_arm_calibration import Arm, Observation, predict_position, solve_calibration
+import json
+from pathlib import Path
 
-nominal = Arm(220, 220, -49, 166, 150, -50)
-pairs = [
-    Observation(target=(50, 50), measured=(50.4, 49.2)),
-    Observation(target=(50, 250), measured=(49.1, 248.7)),
-    Observation(target=(250, 250), measured=(249.1, 249.7)),
-    Observation(target=(250, 50), measured=(250.6, 49.3)),
-]
-result = solve_calibration(nominal, pairs)
-print(result.arm, result.final_rmse)
-print(predict_position((120, 200), nominal, result.arm))
+from scara_arm_calibration import (
+    Arm,
+    Observation,
+    evaluate_calibration,
+    predict_position,
+    solve_calibration,
+)
+
+data = json.loads(Path("examples/validation.json").read_text(encoding="utf-8"))
+nominal = Arm(**data["nominal_arm"])
+
+def pairs(key):
+    return [
+        Observation(target=tuple(p["target"]), measured=tuple(p["measured"]))
+        for p in data[key]
+    ]
+
+fit = solve_calibration(nominal, pairs("observations"))
+if not fit.converged:
+    raise RuntimeError("Check the point layout and bounds")
+
+score = evaluate_calibration(nominal, fit.arm, pairs("validation"))
+print(f"Held-out RMS error {score.final_rmse:.4f} mm")
+print(predict_position((120, 200), nominal, fit.arm))
 ```
 
-`predict_position` applies the fitted geometry to a new measured XY point. Compare its prediction with the corresponding target on held-out points to assess whether the calibration generalizes.
+For accepted fields, result types and exit codes, see the [reference](docs/reference.md) and [JSON Schema](examples/input.schema.json).
 
-## Assumptions and limits
+## When does a six-parameter fit help?
 
-- This is a **2D positioning model**. It does not estimate Z-axis, tool orientation, compliance, backlash, or thermal effects.
-- Inverse kinematics uses the positive distal-angle branch for every point. Measurements from the other branch need a different model or explicit joint-angle observations.
-- Joint offsets are inferred from measured XY positions using the nominal geometry. Their accuracy depends on that geometry and on the quality of the measurements.
-- A low error on the fitted points can hide overfitting or weak parameter identification. Use more than four well-spaced points when possible, and check separate validation points.
-- Bounds constrain the fit around the nominal arm; a fitted value at a bound can mean the allowed range or model needs review.
+In a simulation with changes to the links, joint references and base, the full fit gave the lowest held-out RMS error. With a pure base shift, a constant XY offset did slightly better.
 
-## Project layout and checks
+| Simulated change | Uncorrected | XY offset | Six parameters |
+| --- | ---: | ---: | ---: |
+| Links, angles and base | 1.7592 mm | 0.9886 mm | **0.0759 mm** |
+| Base only | 0.5029 mm | **0.0734 mm** | 0.0758 mm |
 
-```text
-scara_arm_calibration/  solver, data models, CLI
-examples/sample.json     reproducible example input
-tests/                   synthetic recovery, invalid input, CLI checks
-.github/workflows/ci.yml automated test matrix
-scripts/generate_figures.py reproducible SVG figures
-CHANGELOG.md            revision history and migration notes
-```
+Run `python3 scripts/benchmark.py` to reproduce these results across 20 trials per case. The [validation guide](docs/validation.md) explains the noise model, baselines and how to test a real dataset. These simulations do not verify the hardware results reported in the original case study.
 
-Run the checks locally:
+## Contributing and citation
 
-```bash
-python3 -m unittest discover -s tests -v
-python3 scripts/generate_figures.py
-```
+Run `python3 -m unittest discover -s tests -v`. See the [contributing guide](CONTRIBUTING.md) for development checks and the [changelog](CHANGELOG.md) for migration notes.
 
-See the [changelog](CHANGELOG.md) for the changes from the original implementation and the migration path. The package has no runtime dependencies and is available under the [MIT license](LICENSE).
+If you use the solver in research, cite the software and include the commit you tested. See [CITATION.cff](CITATION.cff) for machine-readable citation details.
+
+> [Lucas Marques](https://lucasgmarques.com/). *[SCARA Arm Calibration](https://github.com/lucasmkrx/scara-arm-calibration)* [Computer software]. GitHub.
+
+Licensed under the [MIT license](LICENSE).

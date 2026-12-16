@@ -4,6 +4,14 @@ Notable changes to this repository are recorded here. The current revision is **
 
 ## Unreleased
 
+### Reliability and validation
+
+- Scaled the least-squares steps by the Jacobian column norms, revised the treatment of active parameter bounds and stabilized inverse kinematics near workspace boundaries. This corrects inconsistent fits when switching length units and avoids stalled updates at tight bounds.
+- Added optional held-out scoring through the JSON `validation` field and the Python `evaluate_calibration` function. Existing valid inputs without a validation set retain the same output fields. The CLI preserves small nonzero errors in the text report.
+- **Input compatibility** has tightened. Replace quoted numbers and booleans with JSON numbers, remove unknown or duplicate fields and use a printable unit label. See the [input schema](examples/input.schema.json) and [API reference](docs/reference.md).
+- Added a [reproducible synthetic benchmark](docs/validation.md), a [validation example](examples/validation.json), typed package metadata and a [software citation](CITATION.cff).
+- Added a [calibration guide](docs/guide.md) and linked [Lucas Marques’s project case study](https://lucasgmarques.com/projects/scara). CI now checks the installed command, README examples, documentation links and input schema, and builds the Python package.
+
 ### Calibration model and solver
 
 - Replaced the SciPy `trust-constr` call and sum of per-point distances with a bounded, damped least-squares fit of Cartesian X and Y residuals. The new solver uses an analytic Jacobian and a small dense linear-system routine, so calibration has no runtime dependencies.
@@ -17,12 +25,12 @@ Notable changes to this repository are recorded here. The current revision is **
 - Moved the hard-coded calibration example out of Python source into [`examples/sample.json`](examples/sample.json). Each observation pairs a measured position with its intended target; parameter ranges are configurable in the same file.
 - Added `python3 -m scara_arm_calibration --input <file>`, optional `--json` output, and an installable `scara-calibrate` command.
 - Added [`pyproject.toml`](pyproject.toml) and removed `requirements.txt`, the old `main.py` script, and terminal-color utility.
-- Rewrote the [README](README.md) with a working quick start, model equations, input format, API example, assumptions, and limits.
+- Rewrote the [README](README.md) with a quick start and Python example. The [calibration guide](docs/guide.md#how-does-the-calibration-algorithm-work) explains the model equations and assumptions, and the [reference](docs/reference.md#json-input-format) documents the input format.
 
 ### Evidence and presentation
 
 - Added three standalone SVG figures: a planar kinematic schematic, a per-point error plot, and a solver convergence plot. [`scripts/generate_figures.py`](scripts/generate_figures.py) regenerates them from the included example using only the standard library.
-- Added eight automated tests covering synthetic parameter recovery, predictions, input rejection, the CLI, and JSON output. [GitHub Actions CI](.github/workflows/ci.yml) is configured to test multiple Python versions, the installed command, and figure reproducibility.
+- Added automated tests covering synthetic parameter recovery, predictions, input rejection, the CLI, and JSON output. [GitHub Actions CI](.github/workflows/ci.yml) is configured to test multiple Python versions, the installed command, and figure reproducibility.
 - On the **four example points used for fitting**, RMS position error changes from **1.1236 mm to 0.0137 mm**. This is a training fit, not a measurement of performance on unseen positions or physical hardware.
 
 ### Migration from the previous layout

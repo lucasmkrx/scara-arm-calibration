@@ -1,4 +1,5 @@
 {
+  "$schema": "./input.schema.json",
   "unit": "mm",
   "nominal_arm": {
     "proximal_length": 220,

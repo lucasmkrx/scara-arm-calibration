@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it and include the commit you tested."
+type: software
+title: "SCARA Arm Calibration"
+authors:
+  - given-names: Lucas
+    family-names: Marques
+    website: "https://lucasgmarques.com/"
+url: "https://lucasgmarques.com/projects/scara"
+repository-code: "https://github.com/lucasmkrx/scara-arm-calibration"
+license: MIT
+abstract: >-
+  Python software for fitting a planar two-link SCARA arm correction from paired
+  measured and target XY positions. The solver estimates link lengths, joint
+  reference angles and base position using bounded least squares and evaluates
+  predictions on held-out positions.
+keywords:
+  - SCARA
+  - robot calibration
+  - inverse kinematics
+  - least squares
+  - Python
