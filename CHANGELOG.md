@@ -25,7 +25,7 @@ Notable changes to this repository are recorded here. The current revision is **
 - Moved the hard-coded calibration example out of Python source into [`examples/sample.json`](examples/sample.json). Each observation pairs a measured position with its intended target; parameter ranges are configurable in the same file.
 - Added `python3 -m scara_arm_calibration --input <file>`, optional `--json` output, and an installable `scara-calibrate` command.
 - Added [`pyproject.toml`](pyproject.toml) and removed `requirements.txt`, the old `main.py` script, and terminal-color utility.
-- Rewrote the [README](README.md) with a working quick start, model equations, input format, API example, assumptions, and limits.
+- Rewrote the [README](README.md) with a quick start and Python example. The [calibration guide](docs/guide.md#how-does-the-calibration-algorithm-work) explains the model equations and assumptions, and the [reference](docs/reference.md#json-input-format) documents the input format.
 
 ### Evidence and presentation
 
