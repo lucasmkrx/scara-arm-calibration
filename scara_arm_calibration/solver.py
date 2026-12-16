@@ -8,12 +8,14 @@ six geometry and end-stop parameters to the target XY positions.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import acos, atan2, cos, degrees, hypot, isfinite, radians, sin, sqrt
+from math import atan2, cos, degrees, fsum, hypot, isfinite, radians, sin, sqrt
 from typing import Sequence
 
 
 @dataclass(frozen=True)
 class Arm:
+    """Link lengths, joint references in degrees, and the XY base location."""
+
     proximal_length: float
     distal_length: float
     proximal_angle: float
@@ -23,20 +25,44 @@ class Arm:
 
     def values(self) -> tuple[float, ...]:
         return (
-            self.proximal_length, self.distal_length,
-            self.proximal_angle, self.distal_angle,
-            self.base_x, self.base_y,
+            self.proximal_length,
+            self.distal_length,
+            self.proximal_angle,
+            self.distal_angle,
+            self.base_x,
+            self.base_y,
         )
 
 
 @dataclass(frozen=True)
 class Observation:
+    """An intended target and the measured XY position for the same command."""
+
     target: tuple[float, float]
     measured: tuple[float, float]
 
 
 @dataclass(frozen=True)
+class ValidationResult:
+    """Raw and corrected errors on independently supplied XY pairs."""
+
+    initial_rmse: float
+    final_rmse: float
+    initial_max_error: float
+    final_max_error: float
+    residuals: tuple[tuple[float, float], ...]
+
+
+@dataclass(frozen=True)
 class CalibrationResult:
+    """Fit diagnostics in the original length unit.
+
+    Residuals are predicted minus target, in input order. The RMS history
+    starts at the nominal arm and includes only accepted updates. Convergence
+    measures stationarity within the bounds. Assess accuracy on new points
+    separately.
+    """
+
     arm: Arm
     initial_rmse: float
     final_rmse: float
@@ -48,23 +74,66 @@ class CalibrationResult:
     converged: bool
 
 
+def _finite_number(value: float) -> bool:
+    try:
+        return not isinstance(value, bool) and isfinite(value)
+    except (TypeError, OverflowError):
+        return False
+
+
+def _validate_arm(arm: Arm, label: str) -> None:
+    values = arm.values()
+    if not all(map(_finite_number, values)) or min(values[:2]) <= 0:
+        raise ValueError(f"{label} arm values must be finite and lengths must be positive")
+    if not _finite_number(arm.proximal_length + arm.distal_length):
+        raise ValueError(f"{label} reach exceeds the floating-point range")
+
+
+def _validate_point(point: tuple[float, float]) -> None:
+    try:
+        valid = len(point) == 2 and _finite_number(point[0]) and _finite_number(point[1])
+    except (TypeError, KeyError, IndexError):
+        valid = False
+    if not valid:
+        raise ValueError("Coordinates must be finite XY pairs")
+
+
 def _inverse_kinematics(point: tuple[float, float], arm: Arm) -> tuple[float, float]:
     dx, dy = point[0] - arm.base_x, point[1] - arm.base_y
     distance = hypot(dx, dy)
-    low = abs(arm.proximal_length - arm.distal_length)
+    difference = arm.proximal_length - arm.distal_length
     high = arm.proximal_length + arm.distal_length
-    if not low < distance < high:
+    if not abs(difference) < distance < high:
         raise ValueError(f"Measured point {point} is outside the nominal arm's reachable workspace")
 
-    cosine = (distance * distance - arm.proximal_length**2 - arm.distal_length**2) / (
-        2 * arm.proximal_length * arm.distal_length
-    )
-    distal = acos(max(-1.0, min(1.0, cosine)))
-    proximal = atan2(dy, dx) - atan2(
-        arm.distal_length * sin(distal),
-        arm.proximal_length + arm.distal_length * cos(distal),
-    )
+    # Half-angle forms of the cosine law avoid squaring lengths and losing
+    # a small radius to cancellation when the arm is nearly folded.
+    outer = sqrt((high - distance) / high)
+    total = sqrt(1 + distance / high)
+    inner = sqrt((distance - abs(difference)) / high)
+    other = sqrt(distance / high + abs(difference) / high)
+    left, right = (inner, other) if difference >= 0 else (other, inner)
+    distal = 2 * atan2(outer * total, left * right)
+    proximal = atan2(dy, dx) - 2 * atan2(outer * left, total * right)
     return degrees(proximal), degrees(distal)
+
+
+def _joint_offsets(measured: tuple[float, float], nominal: Arm) -> tuple[float, float]:
+    proximal, distal = _inverse_kinematics(measured, nominal)
+    return proximal - nominal.proximal_angle, distal - nominal.distal_angle
+
+
+def _forward(
+    values: Sequence[float], offsets: tuple[float, float]
+) -> tuple[float, float, float, float, float, float]:
+    """Return XY and the two link directions used in the analytic Jacobian."""
+    proximal_length, distal_length, proximal_angle, distal_angle, base_x, base_y = values
+    proximal = radians(proximal_angle + offsets[0])
+    combined = radians(proximal_angle + offsets[0] + distal_angle + offsets[1])
+    cp, sp, cc, sc = cos(proximal), sin(proximal), cos(combined), sin(combined)
+    x = base_x + proximal_length * cp + distal_length * cc
+    y = base_y + proximal_length * sp + distal_length * sc
+    return x, y, cp, sp, cc, sc
 
 
 def predict_position(measured: tuple[float, float], nominal: Arm, calibrated: Arm) -> tuple[float, float]:
@@ -73,37 +142,44 @@ def predict_position(measured: tuple[float, float], nominal: Arm, calibrated: Ar
     The measured point is converted to joint angles with the same nominal arm
     and positive distal-angle branch used during fitting.
     """
-    proximal, distal = _inverse_kinematics(measured, nominal)
-    proximal = radians(proximal + calibrated.proximal_angle - nominal.proximal_angle)
-    combined = proximal + radians(distal + calibrated.distal_angle - nominal.distal_angle)
-    return (
-        calibrated.base_x + calibrated.proximal_length * cos(proximal) + calibrated.distal_length * cos(combined),
-        calibrated.base_y + calibrated.proximal_length * sin(proximal) + calibrated.distal_length * sin(combined),
-    )
+    _validate_arm(nominal, "Nominal")
+    _validate_arm(calibrated, "Calibrated")
+    _validate_point(measured)
+    prediction = _forward(calibrated.values(), _joint_offsets(measured, nominal))[:2]
+    _validate_point(prediction)
+    return prediction
 
 
 def _predict_and_jacobian(
     values: Sequence[float], offsets: Sequence[tuple[float, float]], observations: Sequence[Observation]
 ) -> tuple[list[float], list[list[float]]]:
-    proximal_length, distal_length, proximal_angle, distal_angle, base_x, base_y = values
+    proximal_length, distal_length = values[:2]
     residuals: list[float] = []
     jacobian: list[list[float]] = []
     angle_scale = radians(1.0)
-    for (proximal_offset, distal_offset), observation in zip(offsets, observations):
-        proximal = radians(proximal_angle + proximal_offset)
-        combined = radians(proximal_angle + proximal_offset + distal_angle + distal_offset)
-        cp, sp, cc, sc = cos(proximal), sin(proximal), cos(combined), sin(combined)
-        x = base_x + proximal_length * cp + distal_length * cc
-        y = base_y + proximal_length * sp + distal_length * sc
+    for offset, observation in zip(offsets, observations):
+        x, y, cp, sp, cc, sc = _forward(values, offset)
         residuals.extend((x - observation.target[0], y - observation.target[1]))
-        jacobian.append([
-            cp, cc, -angle_scale * (proximal_length * sp + distal_length * sc),
-            -angle_scale * distal_length * sc, 1.0, 0.0,
-        ])
-        jacobian.append([
-            sp, sc, angle_scale * (proximal_length * cp + distal_length * cc),
-            angle_scale * distal_length * cc, 0.0, 1.0,
-        ])
+        jacobian.append(
+            [
+                cp,
+                cc,
+                -angle_scale * (proximal_length * sp + distal_length * sc),
+                -angle_scale * distal_length * sc,
+                1.0,
+                0.0,
+            ]
+        )
+        jacobian.append(
+            [
+                sp,
+                sc,
+                angle_scale * (proximal_length * cp + distal_length * cc),
+                angle_scale * distal_length * cc,
+                0.0,
+                1.0,
+            ]
+        )
     return residuals, jacobian
 
 
@@ -131,37 +207,67 @@ def _linear_solve(matrix: list[list[float]], rhs: list[float]) -> list[float]:
 
 def _metrics(residuals: Sequence[float]) -> tuple[float, float]:
     distances = [hypot(residuals[index], residuals[index + 1]) for index in range(0, len(residuals), 2)]
-    return sqrt(sum(distance * distance for distance in distances) / len(distances)), max(distances)
+    rmse = hypot(*distances) / sqrt(len(distances))
+    if not isfinite(rmse):
+        raise ValueError("Position errors exceed the floating-point range")
+    return rmse, max(distances)
 
 
-def _check_identifiability(jacobian: Sequence[Sequence[float]]) -> None:
-    """Reject point layouts whose normalized Jacobian has fewer than six directions."""
-    basis: list[list[float]] = []
-    for column in range(6):
-        vector = [row[column] for row in jacobian]
-        magnitude = sqrt(sum(value * value for value in vector))
-        if magnitude < 1e-12:
+def evaluate_calibration(
+    nominal: Arm, calibrated: Arm, observations: Sequence[Observation]
+) -> ValidationResult:
+    """Score a fixed calibration without refitting it.
+
+    Supply one or more pairs set aside before fitting. This function only
+    receives the two arms, so the caller controls the train/test split.
+    Initial errors compare measured XY with targets. Final residuals are
+    corrected XY minus target XY in the original order and length unit.
+    """
+    if not observations:
+        raise ValueError("At least one validation observation is required")
+    initial: list[float] = []
+    final: list[float] = []
+    for observation in observations:
+        _validate_point(observation.target)
+        px, py = predict_position(observation.measured, nominal, calibrated)
+        x, y = observation.measured
+        tx, ty = observation.target
+        initial.extend((x - tx, y - ty))
+        final.extend((px - tx, py - ty))
+    initial_rmse, initial_max = _metrics(initial)
+    final_rmse, final_max = _metrics(final)
+    return ValidationResult(
+        initial_rmse,
+        final_rmse,
+        initial_max,
+        final_max,
+        tuple((final[i], final[i + 1]) for i in range(0, len(final), 2)),
+    )
+
+
+def _normalize_columns(jacobian: Sequence[Sequence[float]]) -> tuple[list[list[float]], list[float]]:
+    """Give length and angle steps comparable effects regardless of input units."""
+    columns, scales = [], []
+    for column in zip(*jacobian):
+        magnitude = hypot(*column)
+        if not isfinite(magnitude) or magnitude == 0:
             raise ValueError("Calibration points cannot identify all six parameters")
-        vector = [value / magnitude for value in vector]
+        columns.append([value / magnitude for value in column])
+        scales.append(magnitude)
+    return columns, scales
+
+
+def _check_identifiability(columns: Sequence[Sequence[float]]) -> None:
+    """Check normalized Jacobian columns with modified Gram-Schmidt."""
+    basis: list[list[float]] = []
+    for vector in columns:
         for direction in basis:
-            projection = sum(value * other for value, other in zip(vector, direction))
+            projection = fsum(value * other for value, other in zip(vector, direction))
             vector = [value - projection * other for value, other in zip(vector, direction)]
-        remaining = sqrt(sum(value * value for value in vector))
+        remaining = hypot(*vector)
         if remaining < 1e-8:
             raise ValueError("Calibration points cannot identify all six parameters")
         basis.append([value / remaining for value in vector])
-
-
-def _projected_gradient(gradient: Sequence[float], values: Sequence[float],
-                        lower: Sequence[float], upper: Sequence[float]) -> float:
-    active = []
-    for index, value in enumerate(gradient):
-        if values[index] <= lower[index] + 1e-9 and value > 0:
-            continue
-        if values[index] >= upper[index] - 1e-9 and value < 0:
-            continue
-        active.append(abs(value))
-    return max(active, default=0.0)
 
 
 def solve_calibration(
@@ -173,79 +279,91 @@ def solve_calibration(
     base_range: float = 10.0,
     max_iterations: int = 200,
 ) -> CalibrationResult:
-    """Fit arm parameters; angles are degrees and all positions share one length unit.
+    """Fit arm parameters using bounded, damped least squares.
 
-    At least four paired, distinct observations are required. The positive-angle IK
-    branch is assumed for every measured point. Range arguments bound each
-    fitted parameter around its nominal value.
+    Supply at least four distinct, reachable measured points on the positive
+    distal-angle branch. Ranges bound changes from the nominal arm. Angles use
+    degrees and all positions and lengths use one common unit. Invalid inputs
+    or a rank-deficient point layout raise ValueError. If the iteration limit
+    is reached, the best fit so far is returned with converged=False.
     """
+    _validate_arm(nominal, "Nominal")
     values = list(nominal.values())
-    if not all(isfinite(value) for value in values) or min(values[:2]) <= 0:
-        raise ValueError("Nominal arm values must be finite and lengths must be positive")
     if len(observations) < 4:
         raise ValueError("At least four paired observations are required")
-    if len({observation.measured for observation in observations}) != len(observations):
+    for observation in observations:
+        _validate_point(observation.target)
+        _validate_point(observation.measured)
+    if len({tuple(observation.measured) for observation in observations}) != len(observations):
         raise ValueError("Measured points must be distinct")
-    for observation in observations:
-        if not all(isfinite(value) for value in (*observation.target, *observation.measured)):
-            raise ValueError("Observation coordinates must be finite")
-    if not all(isfinite(value) and value > 0 for value in (length_range, angle_range, base_range)):
+    if not all(_finite_number(value) and value > 0 for value in (length_range, angle_range, base_range)):
         raise ValueError("Parameter ranges must be finite and positive")
-    if max_iterations < 1:
-        raise ValueError("max_iterations must be positive")
+    if type(max_iterations) is not int or max_iterations < 1:
+        raise ValueError("max_iterations must be a positive integer")
 
-    offsets = []
-    for observation in observations:
-        proximal, distal = _inverse_kinematics(observation.measured, nominal)
-        offsets.append((proximal - nominal.proximal_angle, distal - nominal.distal_angle))
-
+    offsets = [_joint_offsets(observation.measured, nominal) for observation in observations]
     ranges = (length_range, length_range, angle_range, angle_range, base_range, base_range)
     lower = [value - width for value, width in zip(values, ranges)]
     upper = [value + width for value, width in zip(values, ranges)]
-    lower[0] = max(lower[0], 1e-9)
-    lower[1] = max(lower[1], 1e-9)
+    if not all(map(_finite_number, lower + upper)):
+        raise ValueError("Parameter bounds exceed the floating-point range")
+    for i in (0, 1):
+        lower[i] = max(lower[i], values[i] * 1e-12)
     residuals, jacobian = _predict_and_jacobian(values, offsets, observations)
-    _check_identifiability(jacobian)
     initial_rmse, initial_max_error = _metrics(residuals)
     rmse_history = [initial_rmse]
-    cost = sum(value * value for value in residuals)
+    arm_scale = max(values[:2])
     damping = 1e-3
     converged = False
     iterations = 0
 
     for iterations in range(1, max_iterations + 1):
-        normal = [[sum(row[i] * row[j] for row in jacobian) for j in range(6)] for i in range(6)]
-        gradient = [sum(row[i] * error for row, error in zip(jacobian, residuals)) for i in range(6)]
-        diagonal = [max(normal[index][index], 1.0) for index in range(6)]
-        accepted = False
+        columns, scales = _normalize_columns(jacobian)
+        if iterations == 1:
+            _check_identifiability(columns)
+        gradient = [fsum(v * r for v, r in zip(column, residuals)) for column in columns]
+        # Hold a bound only while the descent direction points out of the box.
+        # Solving for the remaining variables lets correlated parameters move.
+        free = [
+            i
+            for i, g in enumerate(gradient)
+            if not (values[i] <= lower[i] and g >= 0 or values[i] >= upper[i] and g <= 0)
+        ]
+        projected = max((abs(gradient[i]) for i in free), default=0.0) / sqrt(len(observations))
+        if projected <= 1e-10 * arm_scale:
+            converged = True
+            break
+        normal = [[fsum(a * b for a, b in zip(columns[i], columns[j])) for j in free] for i in free]
         for _ in range(20):
             system = [row[:] for row in normal]
-            for index in range(6):
-                system[index][index] += damping * diagonal[index]
-            step = _linear_solve(system, [-value for value in gradient])
-            candidate = [min(upper[i], max(lower[i], values[i] + step[i])) for i in range(6)]
+            for index in range(len(free)):
+                system[index][index] += damping
+            step = _linear_solve(system, [-gradient[i] for i in free])
+            candidate = values.copy()
+            for i, delta in zip(free, step):
+                candidate[i] = min(upper[i], max(lower[i], values[i] + delta / scales[i]))
             trial_residuals, trial_jacobian = _predict_and_jacobian(candidate, offsets, observations)
-            trial_cost = sum(value * value for value in trial_residuals)
-            if trial_cost < cost - 1e-12:
-                previous_cost = cost
-                values, residuals, jacobian, cost = candidate, trial_residuals, trial_jacobian, trial_cost
-                rmse_history.append(sqrt(cost / len(observations)))
+            trial_rmse, _ = _metrics(trial_residuals)
+            if trial_rmse < rmse_history[-1]:
+                values, residuals, jacobian = candidate, trial_residuals, trial_jacobian
+                rmse_history.append(trial_rmse)
                 damping = max(damping / 3, 1e-12)
-                accepted = True
-                if previous_cost - cost < 1e-10 * max(1.0, previous_cost):
-                    converged = True
                 break
             damping *= 10
-        if converged:
-            break
-        if not accepted:
-            converged = _projected_gradient(gradient, values, lower, upper) < 1e-6
+        else:
+            # Allow for round-off when the next reduction is unresolvable.
+            converged = projected <= 1e-8 * arm_scale
             break
 
     final_rmse, final_max_error = _metrics(residuals)
     return CalibrationResult(
-        Arm(*values), initial_rmse, final_rmse, initial_max_error, final_max_error,
+        Arm(*values),
+        initial_rmse,
+        final_rmse,
+        initial_max_error,
+        final_max_error,
         tuple((residuals[i], residuals[i + 1]) for i in range(0, len(residuals), 2)),
         tuple(rmse_history),
-        iterations, converged,
+        iterations,
+        converged,
     )
