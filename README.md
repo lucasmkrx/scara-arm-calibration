@@ -2,6 +2,8 @@
 
 Fit a planar, two-link SCARA arm from measured and target XY coordinates. This open-source Python library and CLI use bounded least squares to estimate two link lengths, two joint reference angles and the base position. You can check the correction on separate points without refitting.
 
+[Lucas Marques](https://lucasgmarques.com/) developed the original solver at AMBOTS to align multiple robots printing on the same surface. His [SCARA calibration case study](https://lucasgmarques.com/projects/scara) includes an interactive arm model and before-and-after print traces.
+
 [Calibration guide](docs/guide.md) · [CLI and Python API](docs/reference.md) · [Accuracy and benchmarks](docs/validation.md)
 
 ## Run your first calibration
@@ -84,10 +86,14 @@ In a simulation with changes to the links, joint references and base, the full f
 | Links, angles and base | 1.7592 mm | 0.9886 mm | **0.0759 mm** |
 | Base only | 0.5029 mm | **0.0734 mm** | 0.0758 mm |
 
-Run `python3 scripts/benchmark.py` to reproduce these results across 20 trials per case. The [validation guide](docs/validation.md) explains the noise model, baselines and how to test a real dataset. Hardware performance remains unverified.
+Run `python3 scripts/benchmark.py` to reproduce these results across 20 trials per case. The [validation guide](docs/validation.md) explains the noise model, baselines and how to test a real dataset. These simulations do not verify the hardware results reported in the original case study.
 
 ## Contributing and citation
 
 Run `python3 -m unittest discover -s tests -v`. See the [contributing guide](CONTRIBUTING.md) for development checks and the [changelog](CHANGELOG.md) for migration notes.
 
-By Lucas Marques. If you use this software in research, cite the [project](CITATION.cff) and record the commit you tested. Licensed under the [MIT license](LICENSE).
+If you use the solver in research, cite the software and include the commit you tested. See [CITATION.cff](CITATION.cff) for machine-readable citation details.
+
+> [Lucas Marques](https://lucasgmarques.com/). *[SCARA Arm Calibration](https://github.com/lucasmkrx/scara-arm-calibration)* [Computer software]. GitHub.
+
+Licensed under the [MIT license](LICENSE).

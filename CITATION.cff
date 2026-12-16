@@ -5,6 +5,8 @@ title: "SCARA Arm Calibration"
 authors:
   - given-names: Lucas
     family-names: Marques
+    website: "https://lucasgmarques.com/"
+url: "https://lucasgmarques.com/projects/scara"
 repository-code: "https://github.com/lucasmkrx/scara-arm-calibration"
 license: MIT
 abstract: >-

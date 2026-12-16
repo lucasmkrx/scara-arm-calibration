@@ -1,6 +1,8 @@
 # How accurate is SCARA arm calibration?
 
-For simulated changes in link lengths, joint references and base position, this solver reduced held-out RMS position error from **1.7592 mm to 0.0759 mm** across 20 trials. An XY offset alone reached 0.9886 mm. The simulation follows the solver’s two-link model. Real hardware accuracy has yet to be measured.
+For simulated changes in link lengths, joint references and base position, this solver reduced held-out RMS position error from **1.7592 mm to 0.0759 mm** across 20 trials. An XY offset alone reached 0.9886 mm. The simulation follows the solver’s two-link model.
+
+[Lucas Marques](https://lucasgmarques.com/) reports the original AMBOTS hardware results in his [SCARA arm calibration case study](https://lucasgmarques.com/projects/scara). The benchmark below tests the current software on synthetic data and cannot independently verify those hardware results.
 
 ## Reproduce the benchmark
 

@@ -16,6 +16,9 @@ from markdown import Markdown
 ROOT = Path(__file__).resolve().parents[1]
 THEME = ROOT / "docs/site"
 REPO = "https://github.com/lucasmkrx/scara-arm-calibration"
+AUTHOR = "Lucas Marques"
+PORTFOLIO = "https://lucasgmarques.com/"
+CASE_STUDY = PORTFOLIO + "projects/scara"
 DEFAULT_URL = "https://lucasmkrx.github.io/scara-arm-calibration/"
 PAGES = {
     "README.md": (
@@ -77,7 +80,17 @@ def build(out: Path, base_url: str) -> None:
         copyfile(THEME / asset, out / asset)
 
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-    index = ["# SCARA Arm Calibration", "", "> " + PAGES["README.md"][2], "", "## Documentation", ""]
+    index = [
+        "# SCARA Arm Calibration",
+        "",
+        "> " + PAGES["README.md"][2],
+        "",
+        f"Created by [{AUTHOR}]({PORTFOLIO}). See the [SCARA case study]({CASE_STUDY}).",
+        "",
+        "## Documentation",
+        "",
+    ]
+    author = {"@type": "Person", "@id": PORTFOLIO + "#person", "name": AUTHOR, "url": PORTFOLIO}
     software = {
         "@type": "SoftwareSourceCode",
         "@id": REPO + "#software",
@@ -86,7 +99,8 @@ def build(out: Path, base_url: str) -> None:
         "programmingLanguage": "Python",
         "runtimePlatform": "Python 3.10+",
         "license": REPO + "/blob/main/LICENSE",
-        "author": {"@type": "Person", "name": "Lucas Marques"},
+        "author": author,
+        "subjectOf": {"@type": "WebPage", "url": CASE_STUDY},
         "description": PAGES["README.md"][2],
     }
     for source, (filename, label, description) in PAGES.items():
@@ -116,6 +130,7 @@ def build(out: Path, base_url: str) -> None:
             "description": description,
             "url": canonical,
             "inLanguage": "en",
+            "author": author,
             "about": software,
         }
         nav = []
@@ -128,6 +143,9 @@ def build(out: Path, base_url: str) -> None:
             description=escape(description),
             canonical=escape(canonical),
             repo=REPO,
+            author=escape(AUTHOR),
+            portfolio=PORTFOLIO,
+            case_study=CASE_STUDY,
             source=source,
             nav="\n".join(nav),
             section=escape(label),

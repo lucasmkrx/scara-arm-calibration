@@ -23,7 +23,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/lucasmkrx/scara-arm-calibration"
+Homepage = "https://lucasgmarques.com/projects/scara"
+"Author portfolio" = "https://lucasgmarques.com/"
 Documentation = "https://github.com/lucasmkrx/scara-arm-calibration/blob/main/docs/guide.md"
 Repository = "https://github.com/lucasmkrx/scara-arm-calibration.git"
 Issues = "https://github.com/lucasmkrx/scara-arm-calibration/issues"

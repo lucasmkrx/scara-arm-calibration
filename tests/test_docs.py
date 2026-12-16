@@ -72,6 +72,10 @@ class SiteTests(unittest.TestCase):
             self.assertEqual(urls, {page.canonical for page in pages.values()})
             self.assertEqual(len({p.description for p in pages.values()}), len(pages))
             index = (out / "llms.txt").read_text(encoding="utf-8")
+            portfolio = "https://lucasgmarques.com/"
+            case_study = portfolio + "projects/scara"
+            self.assertIn(f"[Lucas Marques]({portfolio})", index)
+            self.assertIn(f"({case_study})", index)
             for name, page in pages.items():
                 with self.subTest(name=name):
                     self.assertEqual(page.headings, 1)
@@ -83,6 +87,12 @@ class SiteTests(unittest.TestCase):
                     self.assertEqual(data["url"], page.canonical)
                     self.assertEqual(data["description"], page.description)
                     self.assertEqual(data["about"]["codeRepository"], REPO)
+                    self.assertEqual(data["author"], data["about"]["author"])
+                    self.assertEqual(data["author"]["name"], "Lucas Marques")
+                    self.assertEqual(data["author"]["url"], portfolio)
+                    self.assertEqual(data["about"]["subjectOf"]["url"], case_study)
+                    self.assertIn(f'<a rel="author" href="{portfolio}">Lucas Marques</a>', page.html)
+                    self.assertIn(case_study, page.links)
                     self.assertIn(f"<h1>{data['name']}</h1>", page.html)
                     for link in page.links:
                         url = urlsplit(link)
