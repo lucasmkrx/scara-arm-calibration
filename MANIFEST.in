@@ -1,4 +1,4 @@
 include CHANGELOG.md CITATION.cff CONTRIBUTING.md requirements-dev.txt
-recursive-include docs *.md *.svg *.html *.css
+recursive-include docs *.md *.svg
 recursive-include examples *.json
 recursive-include scripts *.py

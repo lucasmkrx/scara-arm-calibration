@@ -1,8 +1,8 @@
 # SCARA arm calibration in Python
 
-Fit a planar, two-link SCARA arm from measured and target XY coordinates. This open-source Python library and CLI use bounded least squares to estimate two link lengths, two joint reference angles and the base position. You can check the correction on separate points without refitting.
+**SCARA Arm Calibration** is an open-source Python library and command-line tool for calibrating a planar, two-link robot arm from measured and target XY positions. It uses bounded least squares to estimate both link lengths, both joint reference angles and the base X and Y coordinates. You can test the fitted correction on separate points without refitting.
 
-[Lucas Marques](https://lucasgmarques.com/) developed the original solver at AMBOTS to align multiple robots printing on the same surface. His [SCARA calibration case study](https://lucasgmarques.com/projects/scara) includes an interactive arm model and before-and-after print traces.
+[Lucas Marques](https://lucasgmarques.com/) developed the original solver at AMBOTS for multi-robot 3D printing. It helped align SCARA print heads on a shared build surface. His [SCARA calibration case study](https://lucasgmarques.com/projects/scara) includes an interactive arm model and before-and-after print traces.
 
 [Calibration guide](docs/guide.md) · [CLI and Python API](docs/reference.md) · [Accuracy and benchmarks](docs/validation.md)
 

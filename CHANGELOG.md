@@ -10,7 +10,7 @@ Notable changes to this repository are recorded here. The current revision is **
 - Added optional held-out scoring through the JSON `validation` field and the Python `evaluate_calibration` function. Existing valid inputs without a validation set retain the same output fields. The CLI preserves small nonzero errors in the text report.
 - **Input compatibility** has tightened. Replace quoted numbers and booleans with JSON numbers, remove unknown or duplicate fields and use a printable unit label. See the [input schema](examples/input.schema.json) and [API reference](docs/reference.md).
 - Added a [reproducible synthetic benchmark](docs/validation.md), a [validation example](examples/validation.json), typed package metadata and a [software citation](CITATION.cff).
-- Added a [calibration guide](docs/guide.md), static HTML documentation and a manual publishing workflow. CI now tests the installed command, examples, schema and documentation, and builds the package and documentation preview.
+- Added a [calibration guide](docs/guide.md) and linked [Lucas Marques’s project case study](https://lucasgmarques.com/projects/scara). CI now checks the installed command, README examples, documentation links and input schema, and builds the Python package.
 
 ### Calibration model and solver
 
