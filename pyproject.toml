@@ -1,19 +1,46 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "scara-arm-calibration"
 version = "0.1.0"
-description = "A dependency-free planar SCARA calibration solver and CLI"
+description = "Planar SCARA arm calibration from XY pairs with a bounded least-squares solver, Python API and CLI"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "Lucas Marques"}]
-keywords = ["robotics", "calibration", "scara", "inverse-kinematics", "least-squares"]
+keywords = ["scara", "robot calibration", "robotics", "inverse kinematics", "least squares"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/lucasmkrx/scara-arm-calibration"
+Documentation = "https://github.com/lucasmkrx/scara-arm-calibration/blob/main/docs/guide.md"
+Repository = "https://github.com/lucasmkrx/scara-arm-calibration.git"
+Issues = "https://github.com/lucasmkrx/scara-arm-calibration/issues"
+Changelog = "https://github.com/lucasmkrx/scara-arm-calibration/blob/main/CHANGELOG.md"
 
 [project.scripts]
 scara-calibrate = "scara_arm_calibration.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["scara_arm_calibration*"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true

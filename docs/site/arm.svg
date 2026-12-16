@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 298" fill="none">
+  <title>Plan view of a two-link arm</title>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#9fbcb4"/>
+    </pattern>
+  </defs>
+  <path d="M0 0h412v298H0z" fill="url(#grid)"/>
+  <g transform="translate(0 298) scale(1 -1)">
+  <g stroke="#75968f" stroke-width="1.2" stroke-dasharray="4 5">
+    <path d="M53 235h320M95 271V21M95 235 245 19M346 160v75"/>
+    <path d="M20 79a173 173 0 0 1 248 157M88 196A161 161 0 0 1 359 34"/>
+  </g>
+  <path d="M166 235a71 71 0 0 0-30-58M245 19a47 47 0 0 1 13 67" stroke="#126d63" stroke-width="1.5"/>
+  <g stroke="#0c4c46" stroke-width="2">
+    <rect x="52" y="192" width="86" height="86" rx="12" fill="#b4cfc3"/>
+    <g fill="#ecf5eb">
+      <circle cx="62" cy="202" r="3"/><circle cx="128" cy="202" r="3"/>
+      <circle cx="62" cy="268" r="3"/><circle cx="128" cy="268" r="3"/>
+    </g>
+    <circle cx="95" cy="235" r="38" fill="#87aea2"/>
+    <path d="M68 216 190 40a25 25 0 0 1 41 29L122 254a33 33 0 0 1-54-38Z" fill="#166b60"/>
+    <path d="m124 193 59-91" stroke="#75ada0" stroke-linecap="round" stroke-width="9"/>
+    <circle cx="95" cy="235" r="21" fill="#e3efe7"/>
+    <circle cx="95" cy="235" r="11"/>
+    <path d="M78 235h34M95 218v34"/>
+    <path d="M226 35 356 147a16 16 0 1 1-20 26L196 75a25 25 0 0 1 30-40Z" fill="#f9fcf5"/>
+    <path d="m247 82 71 56" stroke="#9bbdb1" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="211" cy="55" r="17" fill="#aacbc0"/>
+    <circle cx="211" cy="55" r="8" fill="#0c4c46"/>
+    <circle cx="346" cy="160" r="9" fill="#ffae67"/>
+  </g>
+  <path d="M316 160h60M346 130v60" stroke="#b45228" stroke-width="1.8"/>
+  </g>
+  <g fill="#154a46" font-family="ui-monospace,monospace" font-size="14">
+    <text x="50" y="131">BASE</text><text x="361" y="110">XY</text>
+    <text x="175" y="96">θ₁</text><text x="269" y="239">θ₂</text>
+  </g>
+</svg>
