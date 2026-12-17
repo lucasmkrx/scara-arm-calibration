@@ -6,6 +6,8 @@
 
 [Calibration guide](docs/guide.md) · [CLI and Python API](docs/reference.md) · [Accuracy and benchmarks](docs/validation.md)
 
+[Interactive XY offset example](https://lucasgmarques.com/articles/scara-calibration)
+
 ## Run your first calibration
 
 Use Python 3.10 or newer. The solver runs directly from a clone with **no runtime dependencies**.
